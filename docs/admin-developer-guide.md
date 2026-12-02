@@ -9,8 +9,9 @@ This document provides the complete operational and technical reference for admi
 **Crop Atlas** is a spatial agronomic decision-support application combining an interactive 3D globe (`CesiumJS`), multi-source environmental data (**FAO EcoCrop**, **NASA POWER**, **ISRIC SoilGrids**, **IFPRI MapSPAM 2020**, **Photon OSM**, **Wikimedia Commons**), and a shared central database backend (`apps_script/Code.gs`).
 
 ### Repository Structure
-- `src/` — Full production web application (`src/index.html`, `src/app.js`, `src/db-client.js`) with database autosave, user/admin roles, dashboard, rearrangeable 3-window layout, mobile support, and CSV exports.
-- `standalone/` — Zero-backend standalone edition (`standalone/index.html`, `standalone/app.js`, `standalone/README.txt`) that runs purely in the browser without user accounts or an external database.
+- `crop-atlas.html` — Single-file self-contained production bundle with all CSS and JS inlined for zero-dependency deployment.
+- `src/` — Full production web application (`src/index.html`, `src/styles.css`, `src/i18n.js`, `src/app.js`, `src/db-client.js`) with farmer-first UI, EN/ไทย + Simple/Detailed modes, GPS support, visual gauges, database autosave, user/admin roles, mobile bottom navigation, and CSV exports.
+- `standalone/` — Zero-backend standalone edition (`standalone/index.html`, `standalone/styles.css`, `standalone/i18n.js`, `standalone/app.js`, `standalone/README.txt`) that runs purely in the browser without user accounts or an external database.
 - `apps_script/` — Backend database service (`apps_script/Code.gs` and `apps_script/SETUP.md`).
 - `docs/` — Technical documentation (`docs/admin-developer-guide.md`).
 
@@ -123,13 +124,15 @@ Use the global helper functions in `src/app.js` whenever adding new network or u
 ### 5.4 CSV Export Engine
 All CSV exports use `CropAtlasDB.downloadCSV(filename, headers, rows)` in `src/db-client.js`, which prepends a UTF-8 Byte-Order Mark (`\uFEFF`) and escapes double quotes, commas, and multiline strings per RFC 4180 so files open without encoding corruption in Excel and desktop GIS/statistical software.
 
-### 5.5 Responsive Layout, Rearrangeable 3-Window Workspace & Mobile Architecture
-- **Full-Viewport Flexbox Shell (`src/index.html`):**
-  - `body` uses `display: flex; flex-direction: column; height: 100dvh;` with a 3-column CSS Grid top bar (`.header-brand`, `.header-nav`, `.header-meta`) so the right-side status pills and left/center navigation tools never overlap.
-- **Rearrangeable 3 Windows (Desktop & Tablet `> 860px`):**
-  - The three explorer windows (`library`, `map`, `inspector`) each include a `.pane-header` bar supporting **HTML5 Drag-and-Drop** (`⋮⋮`), **1-click left/right arrow controls (`◀` / `▶`)** for touch tablets and keyboard users, and a **Reset Layout (`↺`)** button.
-  - `applyPaneOrder()` in `src/app.js` dynamically recalculates `grid-template-columns` so whichever column holds the 3D Globe (`map`) receives `minmax(0, 1fr)`, updates pane borders cleanly, persists the user's preferred order in `localStorage` (`cropAtlasPaneOrder`), and triggers `viewer.resize()`.
-- **Comprehensive Mobile Support (`<= 860px`):**
-  - Replaces the desktop 3-column grid with a full-screen single-pane view controlled by a **sticky bottom navigation bar** (`#mobileBottomNav`: **Crops**, **Globe**, **Inspect**, **Home**) with safe-area-inset support.
-  - Collapses secondary header navigation into a touch-friendly **mobile drawer menu** (`#mobileMenuBtn` / `#mobileNavDrawer`).
-  - Displays a floating **`📍 Inspect <location> ➔`** action pill (`#mobileInspectJumpBtn`) on the 3D Globe after selecting a coordinate so mobile users can jump straight to climate and soil results in one tap.
+### 5.5 Farmer-First UI, Dual-Axis i18n/Vocabulary Engine & Mobile Architecture
+- **Dual-Axis Language & Vocabulary System (`src/i18n.js`):**
+  - Exposes `window.CropAtlasI18n` managing **Language (`en` | `th`)** persisted in `localStorage` (`cropAtlasLang_v1`) and **Vocabulary Mode (`simple` | `detailed`)** persisted in `localStorage` (`cropAtlasVocabMode_v1`, default `simple`).
+  - `body[data-vocab="simple"]` automatically hides `.detailed-only` technical elements (scientific names, Sand/Silt/Clay % tables, Lab Soil Overrides, CSV export buttons, and raw citations) while keeping plain-language verdicts, visual gauges, and `?` glossary triggers (`data-glossary="..."` → `#glossaryDialog`) front and center.
+  - Adding a new language requires adding a language object to `STRINGS`, `MONTHS_MAP`, and `GLOSSARY` in `i18n.js`.
+- **4-View Workspace & 2-Pane Desktop Explorer (`src/index.html`, `src/styles.css`):**
+  - `navigateTo(view, subMobileTab)` in `src/app.js` routes between `#homeView` (Guided Farm-First Home), `#explorerView` (2-pane desktop: 3D Globe + Farmer Checkup panel with visual range gauges), `#cropsView` (Visual Crop Picker with category filter pills), `#rotationView` (Step-by-Step Rotation Wizard), and `#adminDevWorkspace` (role-gated Admin Console).
+  - Triggers `viewer.resize()` whenever `#explorerView` or the mobile Map tab becomes active so CesiumJS always renders crisp full-bleed tiles.
+- **Mobile-First Support (`<= 860px`):**
+  - Switches `#explorerView` between full-screen `#mapPane` and full-screen `#checkupPane` controlled by a sticky 4-tab bottom navigation bar (`#mobileBottomNav`: **Home**, **Map**, **Crops**, **Checkup**) with safe-area-inset padding and `44px+` touch targets.
+  - Collapses secondary actions (Rotation, CSV Export, Admin, Account) into `#mobileNavDrawer`.
+  - Displays a floating **`📍 <location> · Tap to see results ➔`** pill (`#mobileCheckupPill`) on the map after tapping a coordinate or using 1-tap GPS (`useMyLocation()`).
